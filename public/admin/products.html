@@ -1,0 +1,269 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Products | ShopEasy</title>
+    <link rel="stylesheet" href="../CSS/style.css">
+    <style>
+        body { font-family: Arial,sans-serif; margin: 0; background: #f4f6f9; }
+        header { background: #18243a; color: white; padding: 18px 5%; }
+        header a { color: white; margin-right: 15px; text-decoration: none; }
+        main { max-width: 1100px; margin: 25px auto; padding: 0 15px; }
+        .panel { background: white; padding: 20px; margin-bottom: 22px; border-radius: 9px; }
+        input, textarea, select { width: 100%; padding: 10px; margin: 7px 0 14px; box-sizing: border-box; }
+        button { padding: 8px 12px; margin: 3px; cursor: pointer; }
+        .table-wrap { overflow-x: auto; background: white; }
+        table { border-collapse: collapse; width: 100%; min-width: 700px; }
+        th, td { padding: 11px; border-bottom: 1px solid #ddd; text-align: left; }
+        #message { color: #b42318; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Manage Products</h1>
+    <nav>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="products.html">Products</a>
+        <a href="categories.html">Categories</a>
+        <a href="orders.html">Orders</a>
+        <a href="../index.html">Store</a>
+        <button onclick="logout()">Logout</button>
+    </nav>
+</header>
+
+<main>
+    <p id="message" role="status"></p>
+
+    <section class="panel">
+        <h2 id="formTitle">Add Product</h2>
+        <form id="productForm">
+            <input type="hidden" id="productId">
+
+            <label for="name">Product Name</label>
+            <input id="name" required maxlength="150">
+
+            <label for="description">Description</label>
+            <textarea id="description" rows="3"></textarea>
+
+            <label for="category">Category</label>
+            <select id="category">
+                <option value="">No category</option>
+            </select>
+
+            <label for="price">Price (₹)</label>
+            <input id="price" type="number" min="0" step="0.01" required>
+
+            <label for="stock">Stock Quantity</label>
+            <input id="stock" type="number" min="0" step="1" required>
+
+            <label for="imageUrl">Image URL (optional)</label>
+            <input id="imageUrl" type="url" placeholder="https://example.com/product.jpg">
+
+            <button type="submit">Save Product</button>
+            <button type="button" onclick="resetForm()">Clear Form</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>All Products</h2>
+        <button onclick="loadProducts()">Refresh Products</button>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Name</th><th>Category</th>
+                        <th>Price</th><th>Stock</th><th>Status</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="productList"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+const token = localStorage.getItem("token");
+const message = document.getElementById("message");
+let productsCache = [];
+let categoriesCache = [];
+
+function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    location.href = "../login.html";
+}
+
+async function api(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            ...(options.body ? { "Content-Type": "application/json" } : {}),
+            ...options.headers
+        }
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || "Request failed.");
+    }
+    return data;
+}
+
+async function loadCategories() {
+    const data = await api("/api/admin/categories");
+    categoriesCache = data.categories;
+
+    const select = document.getElementById("category");
+    select.replaceChildren(new Option("No category", ""));
+
+    categoriesCache.forEach(category => {
+        select.add(new Option(category.name, category.id));
+    });
+}
+
+async function loadProducts() {
+    try {
+        const data = await api("/api/admin/products");
+        productsCache = data.products;
+
+        const tbody = document.getElementById("productList");
+        tbody.replaceChildren();
+
+        productsCache.forEach(product => {
+            const tr = document.createElement("tr");
+
+            function cell(value) {
+                const td = document.createElement("td");
+                td.textContent = value;
+                tr.appendChild(td);
+            }
+
+            cell(product.id);
+            cell(product.name);
+            cell(product.category_name || "No category");
+            cell("₹" + (product.price / 100).toFixed(2));
+            cell(product.stock);
+            cell(product.is_active ? "Active" : "Inactive");
+
+            const actions = document.createElement("td");
+            const edit = document.createElement("button");
+            edit.textContent = "Edit";
+            edit.onclick = () => editProduct(product.id);
+            actions.appendChild(edit);
+
+            if (product.is_active) {
+                const deactivate = document.createElement("button");
+                deactivate.textContent = "Deactivate";
+                deactivate.onclick = () => deactivateProduct(product.id);
+                actions.appendChild(deactivate);
+            }
+
+            tr.appendChild(actions);
+            tbody.appendChild(tr);
+        });
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+document.getElementById("productForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const id = document.getElementById("productId").value;
+    const priceRupees = Number(document.getElementById("price").value);
+    const stock = Number(document.getElementById("stock").value);
+
+    if (!Number.isFinite(priceRupees) || priceRupees < 0 ||
+        !Number.isSafeInteger(Math.round(priceRupees * 100)) ||
+        !Number.isSafeInteger(stock) || stock < 0) {
+        message.textContent = "Please enter a valid price and whole-number stock.";
+        return;
+    }
+
+    const payload = {
+        name: document.getElementById("name").value.trim(),
+        description: document.getElementById("description").value.trim(),
+        category_id: document.getElementById("category").value
+            ? Number(document.getElementById("category").value) : null,
+        price: Math.round(priceRupees * 100),
+        stock,
+        image_url: document.getElementById("imageUrl").value.trim() || null
+    };
+
+    try {
+        const url = id
+            ? `/api/admin/products/${id}`
+            : "/api/admin/products";
+
+        await api(url, {
+            method: id ? "PUT" : "POST",
+            body: JSON.stringify(payload)
+        });
+
+        message.textContent = id
+            ? "Product updated successfully."
+            : "Product added successfully.";
+
+        resetForm();
+        await loadProducts();
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
+function editProduct(id) {
+    const product = productsCache.find(item => item.id === id);
+    if (!product) return;
+
+    document.getElementById("productId").value = product.id;
+    document.getElementById("name").value = product.name;
+    document.getElementById("description").value = product.description || "";
+    document.getElementById("category").value = product.category_id || "";
+    document.getElementById("price").value = (product.price / 100).toFixed(2);
+    document.getElementById("stock").value = product.stock;
+    document.getElementById("imageUrl").value = product.image_url || "";
+    document.getElementById("formTitle").textContent = "Edit Product";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function deactivateProduct(id) {
+    if (!confirm("Deactivate this product? It will no longer be available for sale.")) {
+        return;
+    }
+
+    try {
+        await api(`/api/admin/products/${id}`, { method: "DELETE" });
+        message.textContent = "Product deactivated.";
+        await loadProducts();
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+function resetForm() {
+    document.getElementById("productForm").reset();
+    document.getElementById("productId").value = "";
+    document.getElementById("formTitle").textContent = "Add Product";
+}
+
+async function init() {
+    if (!token) {
+        message.textContent = "Please login with an admin account.";
+        return;
+    }
+
+    try {
+        await loadCategories();
+        await loadProducts();
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+init();
+</script>
+</body>
+</html>

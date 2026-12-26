@@ -1,0 +1,141 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy | Order Details</title>
+    <link rel="stylesheet" href="CSS/style.css">
+</head>
+<body>
+    <header>
+        <h1>ShopEasy</h1>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="cart.html">Cart</a>
+            <a href="orders.html">My Orders</a>
+            <a href="login.html">Login</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <h2>Order Details</h2>
+        <p id="message" role="status">Loading order details...</p>
+        <div id="orderDetails"></div>
+        <a href="orders.html">Back to My Orders</a>
+    </main>
+
+    <script>
+        const token = localStorage.getItem("token");
+        const message = document.getElementById("message");
+        const container = document.getElementById("orderDetails");
+
+        async function loadOrderDetails() {
+            if (!token) {
+                message.textContent = "Please login to view order details.";
+                return;
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const orderId = params.get("id");
+
+            if (!orderId || !/^[1-9]\d*$/.test(orderId)) {
+                message.textContent = "Invalid order ID.";
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    `/api/orders/${encodeURIComponent(orderId)}`,
+                    {
+                        headers: {
+                            "Authorization": `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    message.textContent =
+                        data.message || "Could not load order details.";
+                    return;
+                }
+
+                const order = data.order;
+                message.textContent = "";
+
+                const summary = document.createElement("section");
+                summary.className = "form-card";
+
+                const heading = document.createElement("h3");
+                heading.textContent = "Order #" + order.id;
+
+                const status = document.createElement("p");
+                status.textContent = "Status: " + order.status;
+
+                const date = document.createElement("p");
+                date.textContent = "Order Date: " + order.created_at;
+
+                const name = document.createElement("p");
+                name.textContent = "Name: " + order.shipping_name;
+
+                const phone = document.createElement("p");
+                phone.textContent = "Phone: " + order.shipping_phone;
+
+                const address = document.createElement("p");
+                address.textContent = "Delivery Address: " + order.shipping_address;
+
+                const payment = document.createElement("p");
+                payment.textContent = "Payment: " + order.payment_method;
+
+                summary.append(
+                    heading, status, date, name, phone, address, payment
+                );
+
+                const itemsHeading = document.createElement("h3");
+                itemsHeading.textContent = "Items";
+
+                const itemsList = document.createElement("div");
+
+                data.items.forEach(item => {
+                    const itemCard = document.createElement("section");
+                    itemCard.className = "form-card";
+
+                    const itemName = document.createElement("p");
+                    itemName.textContent = item.name;
+
+                    const quantity = document.createElement("p");
+                    quantity.textContent = "Quantity: " + item.quantity;
+
+                    const price = document.createElement("p");
+                    price.textContent =
+                        "Unit Price: ₹" +
+                        (Number(item.unit_price) / 100).toFixed(2);
+
+                    const subtotal = document.createElement("p");
+                    subtotal.textContent =
+                        "Subtotal: ₹" +
+                        (Number(item.subtotal) / 100).toFixed(2);
+
+                    itemCard.append(itemName, quantity, price, subtotal);
+                    itemsList.appendChild(itemCard);
+                });
+
+                const total = document.createElement("h3");
+                total.textContent =
+                    "Order Total: ₹" +
+                    (Number(order.total_amount) / 100).toFixed(2);
+
+                container.append(summary, itemsHeading, itemsList, total);
+
+            } catch (error) {
+                console.error("Order details error:", error);
+                message.textContent = "Unable to connect to server.";
+            }
+        }
+
+        loadOrderDetails();
+    </script>
+</body>
+</html>

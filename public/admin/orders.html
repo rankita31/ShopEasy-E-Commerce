@@ -1,0 +1,186 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Orders | ShopEasy</title>
+    <link rel="stylesheet" href="../CSS/style.css">
+    <style>
+        body { font-family: Arial,sans-serif; margin: 0; background: #f4f6f9; }
+        header { background: #18243a; color: white; padding: 18px 5%; }
+        header a { color: white; margin-right: 15px; text-decoration: none; }
+        main { max-width: 1200px; margin: 25px auto; padding: 0 15px; }
+        .panel { background: white; padding: 20px; border-radius: 9px; }
+        .table-wrap { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; min-width: 850px; }
+        th, td { padding: 12px; border-bottom: 1px solid #ddd; text-align: left; }
+        select { padding: 8px; }
+        button { padding: 8px 12px; cursor: pointer; }
+        #message { color: #b42318; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Manage Orders</h1>
+    <nav>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="products.html">Products</a>
+        <a href="categories.html">Categories</a>
+        <a href="orders.html">Orders</a>
+        <a href="../index.html">Store</a>
+        <button onclick="logout()">Logout</button>
+    </nav>
+</header>
+
+<main>
+    <p id="message" role="status"></p>
+
+    <section class="panel">
+        <h2>All Customer Orders</h2>
+        <button onclick="loadOrders()">Refresh Orders</button>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Email</th>
+                        <th>Total</th>
+                        <th>Payment</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="orderList"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+const token = localStorage.getItem("token");
+const message = document.getElementById("message");
+
+const statuses = [
+    "Placed",
+    "Processing",
+    "Shipped",
+    "Delivered",
+    "Cancelled"
+];
+
+function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    location.href = "../login.html";
+}
+
+async function api(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            ...(options.body ? { "Content-Type": "application/json" } : {}),
+            ...options.headers
+        }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || "Request failed.");
+    }
+
+    return data;
+}
+
+async function loadOrders() {
+    try {
+        const data = await api("/api/admin/orders");
+        const tbody = document.getElementById("orderList");
+        tbody.replaceChildren();
+
+        if (!data.orders.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 8;
+            td.textContent = "No orders found.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            message.textContent = "";
+            return;
+        }
+
+        data.orders.forEach(order => {
+            const tr = document.createElement("tr");
+
+            function addCell(value) {
+                const td = document.createElement("td");
+                td.textContent = value ?? "—";
+                tr.appendChild(td);
+                return td;
+            }
+
+            addCell("#" + order.id);
+            addCell(order.customer_name);
+            addCell(order.customer_email);
+            addCell("₹" + (order.total_amount / 100).toFixed(2));
+            addCell(order.payment_method);
+            addCell(order.created_at);
+
+            const statusCell = addCell("");
+            const select = document.createElement("select");
+
+            statuses.forEach(status => {
+                select.add(new Option(status, status));
+            });
+
+            select.value = statuses.includes(order.status)
+                ? order.status : "Placed";
+
+            statusCell.appendChild(select);
+
+            const actionCell = addCell("");
+            const button = document.createElement("button");
+            button.textContent = "Update";
+            button.onclick = async () => {
+                button.disabled = true;
+                try {
+                    await api(`/api/admin/orders/${order.id}/status`, {
+                        method: "PATCH",
+                        body: JSON.stringify({ status: select.value })
+                    });
+
+                    message.textContent =
+                        `Order #${order.id} status updated successfully.`;
+                    await loadOrders();
+                } catch (error) {
+                    message.textContent = error.message;
+                } finally {
+                    button.disabled = false;
+                }
+            };
+
+            actionCell.appendChild(button);
+            tbody.appendChild(tr);
+        });
+
+        if (!message.textContent.includes("updated successfully")) {
+            message.textContent = "";
+        }
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+if (!token) {
+    message.textContent = "Please login with an admin account.";
+} else {
+    loadOrders();
+}
+</script>
+</body>
+</html>

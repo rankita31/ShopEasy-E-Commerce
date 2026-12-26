@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy | Admin Dashboard</title>
+    <link rel="stylesheet" href="../CSS/style.css">
+
+    <style>
+        .admin-container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        .admin-nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .admin-nav a {
+            padding: 10px 16px;
+            background: #263b80;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
+            margin-top: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 24px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px #00000012;
+        }
+
+        .stat-card h3 {
+            color: #555;
+            margin-top: 0;
+        }
+
+        .stat-card p {
+            font-size: 28px;
+            font-weight: bold;
+            color: #263b80;
+            margin-bottom: 0;
+        }
+
+        .admin-message {
+            margin-top: 15px;
+            color: #b42318;
+        }
+
+        .logout-btn {
+            background: #a72828;
+            color: white;
+            border: 0;
+            border-radius: 6px;
+            padding: 10px 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>ShopEasy Admin</h1>
+    </header>
+
+    <main class="admin-container">
+        <h2>Dashboard</h2>
+        <p>Welcome to the ShopEasy administration panel.</p>
+
+        <nav class="admin-nav">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="products.html">Manage Products</a>
+            <a href="categories.html">Manage Categories</a>
+            <a href="orders.html">Manage Orders</a>
+            <a href="../index.html">View Store</a>
+            <button class="logout-btn" id="logoutBtn" type="button">
+                Logout
+            </button>
+        </nav>
+
+        <p id="message" class="admin-message" role="status"></p>
+
+        <section class="stats-grid">
+            <article class="stat-card">
+                <h3>Total Customers</h3>
+                <p id="customers">—</p>
+            </article>
+
+            <article class="stat-card">
+                <h3>Active Products</h3>
+                <p id="products">—</p>
+            </article>
+
+            <article class="stat-card">
+                <h3>Total Orders</h3>
+                <p id="orders">—</p>
+            </article>
+
+            <article class="stat-card">
+                <h3>Order Revenue</h3>
+                <p id="revenue">—</p>
+            </article>
+        </section>
+    </main>
+
+    <script>
+        const token = localStorage.getItem("token");
+        const message = document.getElementById("message");
+
+        document.getElementById("logoutBtn").addEventListener("click", () => {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            window.location.href = "../login.html";
+        });
+
+        async function loadDashboard() {
+            if (!token) {
+                message.textContent = "Please login with an admin account.";
+                return;
+            }
+
+            try {
+                const response = await fetch("/api/admin/stats", {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    message.textContent =
+                        data.message || "Unable to load dashboard.";
+                    return;
+                }
+
+                document.getElementById("customers").textContent =
+                    data.stats.customers;
+
+                document.getElementById("products").textContent =
+                    data.stats.products;
+
+                document.getElementById("orders").textContent =
+                    data.stats.orders;
+
+                document.getElementById("revenue").textContent =
+                    "₹" + (data.stats.revenue / 100).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+
+            } catch (error) {
+                message.textContent =
+                    "Cannot connect to the server. Please try again later.";
+            }
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy | Checkout</title>
+    <link rel="stylesheet" href="CSS/style.css">
+</head>
+<body>
+    <header>
+        <h1>ShopEasy</h1>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="cart.html">Cart</a>
+            <a href="login.html">Login</a>
+            <a href="register.html">Register</a>
+            <a href="orders.html">Orders</a>
+            <a href="checkout.html">checkout</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="form-card">
+            <h2>Checkout</h2>
+
+            <div id="summary">
+                <p>Loading cart total...</p>
+            </div>
+
+            <form id="checkoutForm">
+                <label for="fullName">Full Name</label>
+                <input type="text" id="fullName" required>
+
+                <label for="phone">Phone Number</label>
+                <input type="tel" id="phone" pattern="[0-9]{10}"
+                    maxlength="10" minlength="10" required
+                    placeholder="10-digit mobile number">
+
+                <label for="address">Delivery Address</label>
+                <textarea id="address" rows="4" required
+                    placeholder="House number, street, city, state, PIN code"></textarea>
+
+                <h3>Payment Method</h3>
+                <p>Cash on Delivery (COD)</p>
+
+                <button type="submit">Place Order</button>
+                <p id="message" role="status"></p>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        const token = localStorage.getItem("token");
+        const form = document.getElementById("checkoutForm");
+        const message = document.getElementById("message");
+        const summary = document.getElementById("summary");
+
+        if (!token) {
+            message.textContent = "Please login before checkout.";
+            form.hidden = true;
+        } else {
+            loadCartSummary();
+        }
+
+        async function loadCartSummary() {
+            try {
+                const response = await fetch("/api/cart", {
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    summary.textContent = data.message || "Could not load cart.";
+                    form.hidden = true;
+                    return;
+                }
+
+                if (!data.items.length) {
+                    summary.textContent = "Your cart is empty.";
+                    form.hidden = true;
+                    return;
+                }
+
+                summary.textContent =
+                    "Items: " + data.count +
+                    " | Total: ₹" + (data.total / 100).toFixed(2);
+
+            } catch (error) {
+                summary.textContent = "Unable to connect to server.";
+                form.hidden = true;
+            }
+        }
+
+        
+form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    if (!token) {
+        message.textContent = "Please login before checkout.";
+        return;
+    }
+
+    const fullName = document.getElementById("fullName").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    const address = document.getElementById("address").value.trim();
+
+    if (!fullName || !phone || !address) {
+        message.textContent = "Please fill in all fields.";
+        return;
+    }
+
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Placing Order...";
+    message.textContent = "";
+
+    try {
+        const response = await fetch("/api/orders", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                fullName,
+                phone,
+                address,
+                paymentMethod: "COD"
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            message.textContent = data.message || "Failed to place order.";
+            return;
+        }
+
+        message.textContent =
+            "Order placed successfully! Order ID: " + data.orderId;
+
+        form.reset();
+
+        summary.textContent =
+            "Order total: ₹" + (data.totalAmount / 100).toFixed(2);
+
+        setTimeout(() => {
+            window.location.href = "orders.html";
+        }, 1200);
+
+    } catch (error) {
+        console.error("Checkout error:", error);
+        message.textContent = "Unable to connect to server. Please try again.";
+    } finally {
+        button.disabled = false;
+        button.textContent = "Place Order";
+    }
+});
+
+    </script>
+</body>
+</html>

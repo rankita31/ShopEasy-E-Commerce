@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Secrets and local environment
+.env
+
+# Local SQLite database and WAL files
+server/shopeasy.db
+server/shopeasy.db-shm
+server/shopeasy.db-wal
+
+# Logs and OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db

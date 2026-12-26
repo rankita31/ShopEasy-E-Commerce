@@ -1,0 +1,210 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy | My Orders</title>
+    <link rel="stylesheet" href="CSS/style.css">
+</head>
+<body>
+    <header>
+        <h1>ShopEasy</h1>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="cart.html">Cart</a>
+            <a href="login.html">Login</a>
+            <a href="register.html">Register</a>
+            <a href="orders.html">Orders</a>
+            <a href="checkout.html">checkout</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <h2>My Orders</h2>
+        <p id="message">Loading orders...</p>
+        <div id="ordersList"></div>
+    </main>
+
+    <script>
+        const token = localStorage.getItem("token");
+        const message = document.getElementById("message");
+        const ordersList = document.getElementById("ordersList");
+
+        async function loadOrders() {
+            if (!token) {
+                message.textContent = "Please login to view your orders.";
+                return;
+            }
+
+            try {
+                // This endpoint must be implemented in the backend.
+                const response = await fetch("/api/orders", {
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.status === 401) {
+                    message.textContent = "Please login again.";
+                    return;
+                }
+
+                if (!response.ok || !data.success) {
+                    message.textContent =
+                        data.message || "Orders could not be loaded.";
+                    return;
+                }
+
+                const orders = data.orders || [];
+
+                if (orders.length === 0) {
+                    message.textContent = "You have not placed any orders yet.";
+                    return;
+                }
+
+                message.textContent = "";
+
+                ordersList.innerHTML = orders.map(order => `
+                    <div class="order-card">
+                        <h3>Order #${Number(order.id)}</h3>
+                        <p>Total: ₹${(Number(order.total) / 100).toFixed(2)}</p>
+                        <p>Status: ${escapeHTML(order.status || "Pending")}</p>
+                        <p>Date: ${escapeHTML(order.created_at || "")}</p>
+                    </div>
+                `).join("");
+
+            } catch (error) {
+                message.textContent = "Unable to connect to server.";
+                console.error(error);
+            }
+        }
+
+        function escapeHTML(value) {
+            return String(value ?? "").replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[char]);
+        }
+
+        loadOrders();
+    </script>
+</body>
+</html> -->
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy | My Orders</title>
+    <link rel="stylesheet" href="CSS/style.css">
+</head>
+<body>
+    <header>
+        <h1>ShopEasy</h1>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="cart.html">Cart</a>
+            <a href="orders.html">My Orders</a>
+            <a href="login.html" id="loginLink">Login</a>
+            <a href="#" id="logoutLink">Logout</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <h2>My Orders</h2>
+        <p id="message" role="status">Loading your orders...</p>
+        <div id="ordersList"></div>
+    </main>
+
+    <script>
+        const token = localStorage.getItem("token");
+        const message = document.getElementById("message");
+        const ordersList = document.getElementById("ordersList");
+
+        document.getElementById("logoutLink").addEventListener("click", function(event) {
+            event.preventDefault();
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            window.location.href = "login.html";
+        });
+
+        if (!token) {
+            message.textContent = "Please login to view your orders.";
+            document.getElementById("logoutLink").hidden = true;
+        } else {
+            document.getElementById("loginLink").hidden = true;
+            loadOrders();
+        }
+
+        async function loadOrders() {
+            try {
+                const response = await fetch("/api/orders", {
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    message.textContent = data.message || "Could not load orders.";
+                    return;
+                }
+
+                if (!data.orders || data.orders.length === 0) {
+                    message.textContent = "You have not placed any orders yet.";
+                    return;
+                }
+
+                message.textContent = "";
+
+                data.orders.forEach(order => {
+                    const card = document.createElement("section");
+                    card.className = "form-card";
+
+                    const title = document.createElement("h3");
+                    title.textContent = "Order #" + order.id;
+
+                    const date = document.createElement("p");
+                    date.textContent = "Date: " + (order.created_at || "N/A");
+
+                    const total = document.createElement("p");
+                    total.textContent = "Total: ₹" +
+                        (Number(order.total_amount) / 100).toFixed(2);
+
+                    const status = document.createElement("p");
+                    status.textContent = "Status: " + order.status;
+
+                    const details = document.createElement("button");
+                    details.type = "button";
+                    details.textContent = "View Details";
+                    details.addEventListener("click", () => {
+                        window.location.href =
+                            "order-details.html?id=" + encodeURIComponent(order.id);
+                    });
+
+                    card.append(title, date, total, status, details);
+                    ordersList.appendChild(card);
+                });
+            } catch (error) {
+                console.error("Orders error:", error);
+                message.textContent = "Unable to connect to the server.";
+            }
+        }
+    </script>
+</body>
+</html>
+
+
+
+
+
+

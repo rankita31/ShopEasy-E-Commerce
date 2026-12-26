@@ -1,0 +1,35 @@
+{
+  "name": "shopeasy-e-commerce",
+  "version": "1.0.0",
+  "description": "A full-stack e-commerce web application.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon  server/app.js",
+    "start": "nodemon server/app.js",
+    "seed": "node server/seed.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rankita31/ShopEasy-E-Commerce.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/rankita31/ShopEasy-E-Commerce/issues"
+  },
+  "homepage": "https://github.com/rankita31/ShopEasy-E-Commerce#readme",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^13.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.8",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

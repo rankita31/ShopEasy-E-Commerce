@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Categories | ShopEasy</title>
+    <link rel="stylesheet" href="../CSS/style.css">
+    <style>
+        body { font-family: Arial,sans-serif; margin: 0; background: #f4f6f9; }
+        header { background: #18243a; color: white; padding: 18px 5%; }
+        header a { color: white; margin-right: 15px; text-decoration: none; }
+        main { max-width: 900px; margin: 25px auto; padding: 0 15px; }
+        .panel { background: white; padding: 20px; margin-bottom: 20px; border-radius: 9px; }
+        input { width: 100%; padding: 10px; margin: 10px 0; box-sizing: border-box; }
+        button { padding: 8px 12px; margin: 3px; cursor: pointer; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        #message { color: #b42318; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Manage Categories</h1>
+    <nav>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="products.html">Products</a>
+        <a href="categories.html">Categories</a>
+        <a href="orders.html">Orders</a>
+        <a href="../index.html">Store</a>
+        <button onclick="logout()">Logout</button>
+    </nav>
+</header>
+
+<main>
+    <p id="message" role="status"></p>
+
+    <section class="panel">
+        <h2 id="formTitle">Add Category</h2>
+        <form id="categoryForm">
+            <input type="hidden" id="categoryId">
+            <label for="categoryName">Category Name</label>
+            <input id="categoryName" required maxlength="100" placeholder="e.g. Electronics">
+            <button type="submit">Save Category</button>
+            <button type="button" onclick="resetForm()">Clear</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Category List</h2>
+        <button onclick="loadCategories()">Refresh</button>
+        <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Actions</th></tr></thead>
+            <tbody id="categoryList"></tbody>
+        </table>
+    </section>
+</main>
+
+<script>
+const token = localStorage.getItem("token");
+const message = document.getElementById("message");
+let categoriesCache = [];
+
+function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    location.href = "../login.html";
+}
+
+async function api(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            ...(options.body ? { "Content-Type": "application/json" } : {}),
+            ...options.headers
+        }
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || "Request failed.");
+    }
+    return data;
+}
+
+async function loadCategories() {
+    try {
+        const data = await api("/api/admin/categories");
+        categoriesCache = data.categories;
+
+        const tbody = document.getElementById("categoryList");
+        tbody.replaceChildren();
+
+        categoriesCache.forEach(category => {
+            const tr = document.createElement("tr");
+
+            const idCell = document.createElement("td");
+            idCell.textContent = category.id;
+
+            const nameCell = document.createElement("td");
+            nameCell.textContent = category.name;
+
+            const actions = document.createElement("td");
+
+            const edit = document.createElement("button");
+            edit.textContent = "Edit";
+            edit.onclick = () => editCategory(category.id);
+
+            const remove = document.createElement("button");
+            remove.textContent = "Delete";
+            remove.onclick = () => deleteCategory(category.id);
+
+            actions.append(edit, remove);
+            tr.append(idCell, nameCell, actions);
+            tbody.appendChild(tr);
+        });
+
+        message.textContent = "";
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+document.getElementById("categoryForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const id = document.getElementById("categoryId").value;
+    const name = document.getElementById("categoryName").value.trim();
+
+    try {
+        await api(id ? `/api/admin/categories/${id}` : "/api/admin/categories", {
+            method: id ? "PUT" : "POST",
+            body: JSON.stringify({ name })
+        });
+
+        message.textContent = id ? "Category updated." : "Category added.";
+        resetForm();
+        await loadCategories();
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
+function editCategory(id) {
+    const category = categoriesCache.find(item => item.id === id);
+    if (!category) return;
+
+    document.getElementById("categoryId").value = category.id;
+    document.getElementById("categoryName").value = category.name;
+    document.getElementById("formTitle").textContent = "Edit Category";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function deleteCategory(id) {
+    if (!confirm("Are you sure you want to delete this category?")) return;
+
+    try {
+        await api(`/api/admin/categories/${id}`, { method: "DELETE" });
+        message.textContent = "Category deleted.";
+        await loadCategories();
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+function resetForm() {
+    document.getElementById("categoryForm").reset();
+    document.getElementById("categoryId").value = "";
+    document.getElementById("formTitle").textContent = "Add Category";
+}
+
+if (!token) {
+    message.textContent = "Please login with an admin account.";
+} else {
+    loadCategories();
+}
+</script>
+</body>
+</html>

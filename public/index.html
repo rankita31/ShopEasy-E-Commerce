@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy | Home</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <h1>ShopEasy</h1>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="cart.html">Cart</a>
+            <a href="login.html">Login</a>
+            <a href="register.html">Register</a>
+            <a href="orders.html">Orders</a>
+            <a href="checkout.html">checkout</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <h2>Welcome to ShopEasy</h2>
+        <p>Find your favourite products at great prices.</p>
+    </section>
+
+    <main class="container">
+        <h2>Our Products</h2>
+        <p id="message">Loading products...</p>
+        <div id="products" class="products"></div>
+    </main>
+
+    <footer>
+        <p>© 2026 ShopEasy. All rights reserved.</p>
+    </footer>
+
+    <script>
+        const productsContainer = document.getElementById("products");
+        const message = document.getElementById("message");
+
+        async function loadProducts() {
+            try {
+                const response = await fetch("/api/products");
+                const data = await response.json();
+
+                if (!data.success || !data.products.length) {
+                    message.textContent = "No products available.";
+                    return;
+                }
+
+                message.textContent = "";
+
+                productsContainer.innerHTML = data.products.map(product => `
+                    <div class="product-card">
+                        <div class="product-image">🛍️</div>
+                        <h3>${product.name}</h3>
+                        <p>${product.description || ""}</p>
+                        <p class="price">₹${(product.price / 100).toFixed(2)}</p>
+                        <button onclick="addToCart(${product.id})">
+                            Add to Cart
+                        </button>
+                    </div>
+                `).join("");
+            } catch (error) {
+                message.textContent = "Unable to load products. Please try again.";
+                console.error(error);
+            }
+        }
+
+        async function addToCart(productId) {
+            const token = localStorage.getItem("token");
+
+            if (!token) {
+                alert("Please login first to add products to your cart.");
+                window.location.href = "login.html";
+                return;
+            }
+
+            try {
+                const response = await fetch("/api/cart", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        productId: productId,
+                        quantity: 1
+                    })
+                });
+
+                const data = await response.json();
+                alert(data.message);
+
+                if (data.success) {
+                    window.location.href = "cart.html";
+                }
+            } catch (error) {
+                alert("Unable to add product to cart.");
+                console.error(error);
+            }
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>
